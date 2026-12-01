@@ -1,12 +1,12 @@
-// Pests in the Pantry v30.0 — mobile layout, empty-both finish, refined scoring
+// Pests in the Pantry v30.5 — color-gated Rats and multi-color Raccoons
 'use strict';
 
 const COLORS=['bronze','silver','gold'];
 const COLOR_NAMES=['Bronze','Silver','Gold'];
 const PESTS={
-  0:{name:'Rat',icon:'🐀',art:'assets/pests/rat.png',copies:9,effect:'Play on anything. Reset to 0.'},
+  0:{name:'Rat',icon:'🐀',art:'assets/pests/rat.png',copies:9,colorCopies:[4,3,2],effect:'Can be played on any card of the same or worse color.'},
   1:{name:'Ant',icon:'🐜',art:'assets/pests/ant.png',copies:3,effect:'Take 1 face-up or face-down Pantry Pest.'},
-  2:{name:'Raccoon',icon:'🦝',art:'assets/pests/raccoon.png',copies:6,effect:'Trash every other hand card matching this Raccoon’s color.'},
+  2:{name:'Raccoon',icon:'🦝',art:'assets/pests/raccoon.png',copies:6,effect:'Trash every other hand card matching every real Raccoon color played.'},
   3:{name:'Moth',icon:'🦋',art:'assets/pests/moth.png',copies:12,effect:'Play again on this 3.'},
   4:{name:'Fly',icon:'🪰',art:'assets/pests/fly.png',copies:12,effect:'Every player discards 1 hand card to the Trash.'},
   5:{name:'Hornet',icon:'🐝',art:'assets/pests/hornet.png',copies:9,effect:'Attack +2; next player loses turn.'},
@@ -782,8 +782,8 @@ function recordDiscardEntry(pi,cards,{type='play',effect=null,label=null}={}){
 function buildDeck(){
  const d=[];
  for(let n=0;n<=10;n++){
-   const q=PESTS[n].copies, per=q/COLORS.length;
-   for(let c=0;c<COLORS.length;c++)for(let k=0;k<per;k++)d.push({n,c,id:`${n}-${c}-${k}-${Math.random()}`});
+   const colorCopies=PESTS[n].colorCopies||COLORS.map(()=>PESTS[n].copies/COLORS.length);
+   for(let c=0;c<COLORS.length;c++)for(let k=0;k<colorCopies[c];k++)d.push({n,c,id:`${n}-${c}-${k}-${Math.random()}`});
  }
  for(let k=0;k<PESTS.W.copies;k++)d.push({n:'W',c:null,id:`W-${k}-${Math.random()}`});
  return shuffle(d);
@@ -792,7 +792,7 @@ function buildDeck(){
 function legalCard(c,top){
  if(!isNumbered(c))return false;
  if(!top)return true;
- if(c.n===0)return top.n!==0 || c.c>top.c;
+ if(c.n===0)return c.c>=top.c;
  return c.n>top.n || (c.n===top.n && c.c>top.c);
 }
 
@@ -1379,10 +1379,10 @@ function explainCardNotLegal(card){
   const top=G.top;
   if(isWild(card))return 'A Wild cannot be played by itself. Combine it with at least one real card as a duplicate or in a run.';
   if(card.n===0){
-    if(top.n!==0)return 'A 0 can be played here, so this card should be legal.';
-    if(card.c<=top.c)return `${cardLabel(card)} cannot beat ${cardLabel(top)}. On another 0, you need a stronger color.`;
+    if(card.c>=top.c)return 'This 0 can be played here, so this card should be legal.';
+    return `${cardLabel(card)} cannot be played on ${cardLabel(top)}. A 0 can only be played on a card of the same or a weaker color.`;
   }
-  if(card.n<top.n)return `${cardLabel(card)} is lower than ${cardLabel(top)}. You need a higher number, the same number in a stronger color, or a 0.`;
+  if(card.n<top.n)return `${cardLabel(card)} is lower than ${cardLabel(top)}. You need a higher number, the same number in a stronger color, or a 0 whose color is at least as strong as the top card.`;
   if(card.n===top.n&&card.c<=top.c)return `${cardLabel(card)} matches the number ${top.n}, but its color is not stronger than ${COLOR_NAMES[top.c]}. Same-number plays need a stronger color.`;
   return `${cardLabel(card)} cannot be played on ${cardLabel(top)}.`;
 }
@@ -3096,7 +3096,7 @@ async function performPlay(pi,play){
     return;
   }
 
-  const raccoonColor=effect===2?await raccoonPurgeColor(p,play):null;
+  const raccoonColors=effect===2?raccoonPurgeColors(play):[];
   let refilledFromPantry=false;
   if(!p.hand.length){
     await pullPantry(pi);
@@ -3105,7 +3105,7 @@ async function performPlay(pi,play){
 
   if(G.over)return;
   if(effect===2){
-    await resolveRaccoonPurge(pi,raccoonColor);
+    await resolveRaccoonPurge(pi,raccoonColors);
     if(!p.hand.length){
       if(!p.pantry.length){finishRound([pi]);return;}
       // A just-drawn Pantry card can be trashed, but don't take two in one play.
@@ -3120,26 +3120,17 @@ async function performPlay(pi,play){
   if(winners.length)finishRound(winners);
 }
 
-async function raccoonPurgeColor(player,play){
-  if(!player.human||play.type!=='duplicates')return play.top.c;
-  const colors=[...new Set(play.cards.filter(c=>c.n===2).map(c=>c.c))].sort((a,b)=>a-b);
-  if(colors.length<2)return play.top.c;
-  const chosen=await modalChoice(
-    'Choose the Raccoon color',
-    '<p>Trash the remaining cards in your hand that match the color you pick. The strongest 2 stays on top of the pile.</p>',
-    colors.map(color=>({label:COLOR_NAMES[color],value:color,className:`raccoon-${COLOR_NAMES[color].toLowerCase()}` })),
-    false,
-    'raccoon-color-modal',
-    {reviewable:true}
-  );
-  return colors.includes(chosen)?chosen:play.top.c;
+function raccoonPurgeColors(play){
+  return [...new Set(play.cards.filter(c=>isNumbered(c)&&c.n===2).map(c=>c.c))].sort((a,b)=>a-b);
 }
 
-async function resolveRaccoonPurge(pi,color){
+async function resolveRaccoonPurge(pi,colors){
   const p=G.players[pi];
-  const purged=p.hand.filter(c=>isNumbered(c)&&c.c===color);
+  const colorSet=new Set(colors);
+  const colorNames=colors.map(color=>COLOR_NAMES[color]);
+  const purged=p.hand.filter(c=>isNumbered(c)&&colorSet.has(c.c));
   if(!purged.length){
-    log(`${p.name}'s Raccoon finds no other ${COLOR_NAMES[color]} cards to trash.`);
+    log(`${p.name}'s Raccoon finds no other ${colorNames.join(' or ')} cards to trash.`);
     return;
   }
   window.PITPAudio?.sfx('trash');
@@ -3154,7 +3145,7 @@ async function resolveRaccoonPurge(pi,color){
   p.hand=p.hand.filter(c=>!ids.has(c.id));
   if(p.knownSingle&&ids.has(p.knownSingle.id))p.knownSingle=null;
   G.out.push(...purged);
-  log(`${p.name}'s Raccoon trashes ${purged.length} other ${COLOR_NAMES[color]} card${purged.length===1?'':'s'}: ${purged.map(cardLabel).join(', ')}.`);
+  log(`${p.name}'s Raccoon trashes ${purged.length} other card${purged.length===1?'':'s'} matching ${colorNames.join(' and ')}: ${purged.map(cardLabel).join(', ')}.`);
   render();
 }
 
@@ -3210,7 +3201,7 @@ async function performAttackPlay(pi,play){
     return 'won';
   }
 
-  if(effect===2)await resolveRaccoonPurge(pi,play.top.c);
+  if(effect===2)await resolveRaccoonPurge(pi,raccoonPurgeColors(play));
 
   if(!p.hand.length){
     if(!p.pantry.length){finishRound([pi]);return 'won';}
@@ -3766,11 +3757,11 @@ function showRules(){
   resetModalPresentation();
   els.modalBody.innerHTML=`<div class="rules"><h2>Pests in the Pantry — Quick Rules</h2>
   <p><strong>Goal:</strong> clear your Pantry and empty your hand. After five rounds, the lowest total score wins.</p>
-  <h3>Play</h3><p>You must play a numbered Pest if you can. Play a higher number, or the same number in a stronger color. Rat/0 may be played on any non-0; on another 0 it still needs a stronger color. If you cannot play, draw 1 and end your turn. The drawn card cannot be played immediately.</p>
+  <h3>Play</h3><p>You must play a numbered Pest if you can. Play a higher number, or the same number in a stronger color. Rat/0 may be played on any card of the same or a weaker color: Gold on anything, Silver on Silver or Bronze, and Bronze only on Bronze. If you cannot play, draw 1 and end your turn. The drawn card cannot be played immediately.</p>
   <h3>Color Hierarchy</h3><div class="color-hierarchy"><span class="hierarchy-color bronze-chip">Bronze</span><b>&lt;</b><span class="hierarchy-color silver-chip">Silver</span><b>&lt;</b><span class="hierarchy-color gold-chip">Gold</span></div><p class="meta">Bronze is weakest and Gold is strongest. When two cards have the same number, only a stronger color can be played on top.</p>
   <p><strong>Duplicates:</strong> play multiple copies of the same number together; Wilds may stand in for extra copies. <strong>Runs:</strong> play 3+ consecutive values of one color. Wilds may fill missing values, including multiple Wilds, as long as at least one real card is included. Choose one <em>real card in the run that would have been playable by itself</em>; that card becomes the top card and its power activates. Wilds never activate a power and can never be played alone.</p>
   <h3>Powers</h3><table>${Object.keys(PESTS).map(k=>`<tr><th>${k} <span style="opacity:.65;font-weight:600">×${PESTS[k].copies}</span></th><td>${PESTS[k].name}</td><td>${PESTS[k].effect}</td></tr>`).join('')}</table>
-  <p><strong>Raccoon/2:</strong> after playing it, trash every other real card in your hand matching the played Raccoon's color. When you play real 2s in different colors together, choose which of those colors activates. The strongest 2 still goes on top. Wilds are not colored and stay in hand.</p>
+  <p><strong>Raccoon/2:</strong> after playing it, trash every other real card in your hand matching the color of every real 2 you played. If you play multiple real 2s in different colors, all of those colors are trashed. The strongest 2 still goes on top. Wilds are not colored and stay in hand.</p>
   <p><strong>Fly/4:</strong> every player with at least one hand card chooses one and discards it face-up to the Trash. Bots discard their least-favorite card. Anyone whose hand empties while Pantry Pests remain immediately takes one Pantry Pest.</p>
   <h3>Pantry</h3><p>If the cards you played emptied your hand and Pantry cards remain, take one Pantry Pest <em>before</em> resolving the power. A matching card you just took can be trashed by Raccoon. You may choose a face-up Pantry Pest or take any face-down Pantry Pest blindly.</p>
   <h3>Winning & Scoring</h3><p>The round ends immediately when a player has no Pantry Pests and no cards in hand. A winning final card's power does not activate. Each round winner scores 0 points. Every other player scores 1 point plus 1 point for each Pantry Pest still in front of them; hand cards do not add points. If Fly makes multiple players finish together, they all score 0. After five rounds, the lowest total score wins.</p>
