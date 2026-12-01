@@ -1,10 +1,10 @@
-// Pests in the Pantry v30.7 — six Rats with play-again power
+// Pests in the Pantry v30.8 — Rats match color exactly
 'use strict';
 
 const COLORS=['bronze','silver','gold'];
 const COLOR_NAMES=['Bronze','Silver','Gold'];
 const PESTS={
-  0:{name:'Rat',icon:'🐀',art:'assets/pests/rat.png',copies:6,colorCopies:[2,2,2],effect:'Play on any number of the same or a weaker color, then play again on this 0.'},
+  0:{name:'Rat',icon:'🐀',art:'assets/pests/rat.png',copies:6,colorCopies:[2,2,2],effect:'Play on any number of the same color, then play again on this 0.'},
   1:{name:'Ant',icon:'🐜',art:'assets/pests/ant.png',copies:3,effect:'Take 1 face-up or face-down Pantry Pest.'},
   2:{name:'Raccoon',icon:'🦝',art:'assets/pests/raccoon.png',copies:6,effect:'Trash every other hand card matching every real Raccoon color played.'},
   3:{name:'Moth',icon:'🦋',art:'assets/pests/moth.png',copies:12,effect:'Play again on this 3.'},
@@ -792,7 +792,7 @@ function buildDeck(){
 function legalCard(c,top){
  if(!isNumbered(c))return false;
  if(!top)return true;
- if(c.n===0)return c.c>=top.c;
+ if(c.n===0)return c.c===top.c;
  return c.n>top.n || (c.n===top.n && c.c>top.c);
 }
 
@@ -1379,10 +1379,10 @@ function explainCardNotLegal(card){
   const top=G.top;
   if(isWild(card))return 'A Wild cannot be played by itself. Combine it with at least one real card as a duplicate or in a run.';
   if(card.n===0){
-    if(card.c>=top.c)return 'This 0 can be played here, so this card should be legal.';
-    return `${cardLabel(card)} cannot be played on ${cardLabel(top)}. A 0 can only be played on a card of the same or a weaker color.`;
+    if(card.c===top.c)return 'This 0 can be played here, so this card should be legal.';
+    return `${cardLabel(card)} cannot be played on ${cardLabel(top)}. A 0 can only be played on a card of exactly the same color.`;
   }
-  if(card.n<top.n)return `${cardLabel(card)} is lower than ${cardLabel(top)}. You need a higher number, the same number in a stronger color, or a 0 whose color is at least as strong as the top card.`;
+  if(card.n<top.n)return `${cardLabel(card)} is lower than ${cardLabel(top)}. You need a higher number, the same number in a stronger color, or a 0 matching the top card's color.`;
   if(card.n===top.n&&card.c<=top.c)return `${cardLabel(card)} matches the number ${top.n}, but its color is not stronger than ${COLOR_NAMES[top.c]}. Same-number plays need a stronger color.`;
   return `${cardLabel(card)} cannot be played on ${cardLabel(top)}.`;
 }
@@ -3761,7 +3761,7 @@ function showRules(){
   resetModalPresentation();
   els.modalBody.innerHTML=`<div class="rules"><h2>Pests in the Pantry — Quick Rules</h2>
   <p><strong>Goal:</strong> clear your Pantry and empty your hand. After five rounds, the lowest total score wins.</p>
-  <h3>Play</h3><p>You must play a numbered Pest if you can. Play a higher number, or the same number in a stronger color. Rat/0 may be played on any number of the same or a weaker color: Gold on anything, Silver on Silver or Bronze, and Bronze only on Bronze. After playing a 0, play again on that 0. If you cannot play, draw 1 and end your turn. The drawn card cannot be played immediately.</p>
+  <h3>Play</h3><p>You must play a numbered Pest if you can. Play a higher number, or the same number in a stronger color. Rat/0 may be played on any number only when its color exactly matches the top card: Bronze on Bronze, Silver on Silver, and Gold on Gold. After playing a 0, play again on that 0. If you cannot play, draw 1 and end your turn. The drawn card cannot be played immediately.</p>
   <h3>Color Hierarchy</h3><div class="color-hierarchy"><span class="hierarchy-color bronze-chip">Bronze</span><b>&lt;</b><span class="hierarchy-color silver-chip">Silver</span><b>&lt;</b><span class="hierarchy-color gold-chip">Gold</span></div><p class="meta">Bronze is weakest and Gold is strongest. When two cards have the same number, only a stronger color can be played on top.</p>
   <p><strong>Duplicates:</strong> play multiple copies of the same number together; Wilds may stand in for extra copies. <strong>Runs:</strong> play 3+ consecutive values of one color. Wilds may fill missing values, including multiple Wilds, as long as at least one real card is included. Choose one <em>real card in the run that would have been playable by itself</em>; that card becomes the top card and its power activates. Wilds never activate a power and can never be played alone.</p>
   <h3>Powers</h3><table>${Object.keys(PESTS).map(k=>`<tr><th>${k} <span style="opacity:.65;font-weight:600">×${PESTS[k].copies}</span></th><td>${PESTS[k].name}</td><td>${PESTS[k].effect}</td></tr>`).join('')}</table>
