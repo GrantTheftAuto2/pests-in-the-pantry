@@ -1,4 +1,4 @@
-// Pests in the Pantry v30.5 — color-gated Rats and multi-color Raccoons
+// Pests in the Pantry v30.6 — rebalanced Cockroach colors
 'use strict';
 
 const COLORS=['bronze','silver','gold'];
@@ -14,7 +14,7 @@ const PESTS={
   7:{name:'Beetle',icon:'🪲',art:'assets/pests/beetle.png',copies:12,effect:'Blocks the entire attack.'},
   8:{name:'Termite',icon:'🐛',art:'assets/pests/termite.png',copies:12,effect:'Everyone passes 1 card right.'},
   9:{name:'Scorpion',icon:'🦂',art:'assets/pests/scorpion.png',copies:6,effect:'Everyone draws 1.'},
-  10:{name:'Cockroach',icon:'🪳',art:'assets/pests/cockroach.png',copies:9,effect:'You draw 1.'},
+  10:{name:'Cockroach',icon:'🪳',art:'assets/pests/cockroach.png',copies:9,colorCopies:[4,3,2],effect:'You draw 1.'},
   W:{name:'Wild',icon:'✦',art:null,copies:6,effect:'Use with a real card as a duplicate or to fill a run. Never plays alone.'}
 };
 
