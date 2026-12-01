@@ -1,10 +1,10 @@
-// Pests in the Pantry v30.6 — rebalanced Cockroach colors
+// Pests in the Pantry v30.7 — six Rats with play-again power
 'use strict';
 
 const COLORS=['bronze','silver','gold'];
 const COLOR_NAMES=['Bronze','Silver','Gold'];
 const PESTS={
-  0:{name:'Rat',icon:'🐀',art:'assets/pests/rat.png',copies:9,colorCopies:[4,3,2],effect:'Can be played on any card of the same or worse color.'},
+  0:{name:'Rat',icon:'🐀',art:'assets/pests/rat.png',copies:6,colorCopies:[2,2,2],effect:'Play on any number of the same or a weaker color, then play again on this 0.'},
   1:{name:'Ant',icon:'🐜',art:'assets/pests/ant.png',copies:3,effect:'Take 1 face-up or face-down Pantry Pest.'},
   2:{name:'Raccoon',icon:'🦝',art:'assets/pests/raccoon.png',copies:6,effect:'Trash every other hand card matching every real Raccoon color played.'},
   3:{name:'Moth',icon:'🦋',art:'assets/pests/moth.png',copies:12,effect:'Play again on this 3.'},
@@ -14,7 +14,7 @@ const PESTS={
   7:{name:'Beetle',icon:'🪲',art:'assets/pests/beetle.png',copies:12,effect:'Blocks the entire attack.'},
   8:{name:'Termite',icon:'🐛',art:'assets/pests/termite.png',copies:12,effect:'Everyone passes 1 card right.'},
   9:{name:'Scorpion',icon:'🦂',art:'assets/pests/scorpion.png',copies:6,effect:'Everyone draws 1.'},
-  10:{name:'Cockroach',icon:'🪳',art:'assets/pests/cockroach.png',copies:9,colorCopies:[4,3,2],effect:'You draw 1.'},
+  10:{name:'Cockroach',icon:'🪳',art:'assets/pests/cockroach.png',copies:9,effect:'You draw 1.'},
   W:{name:'Wild',icon:'✦',art:null,copies:6,effect:'Use with a real card as a duplicate or to fill a run. Never plays alone.'}
 };
 
@@ -1846,6 +1846,10 @@ async function resolveEffect(pi,n){
     }
   }
 
+  if(n===0){
+    log(`${p.name} uses Rat and plays again on the 0.`);
+  }
+
   // Raccoon's purge is handled in performPlay after any required Pantry draw.
 
   if(n===3){
@@ -2930,7 +2934,7 @@ function botChoosePlay(pi,attackMode=false){
 
 function botChooseRunEffect(pi,seq){
   const p=G.players[pi];
-  const options=seq.filter(n=>n!==0);
+  const options=[...seq];
 
   if(p.strategy==='Expert'){
     const P=expertPolicyFor(pi);
@@ -3358,7 +3362,7 @@ async function humanTurn(){
   if(G.over)return;
 
   const effect=val.type==='run'?val.effect:val.n;
-  if(effect===3){
+  if(effect===0||effect===3){
     G.current=0;
     return 'stay';
   }
@@ -3389,7 +3393,7 @@ async function botTurn(pi){
   if(G.over)return;
 
   const effect=play.type==='run'?play.effect:play.n;
-  if(effect===3){
+  if(effect===0||effect===3){
     G.current=pi;
     return 'stay';
   }
@@ -3757,7 +3761,7 @@ function showRules(){
   resetModalPresentation();
   els.modalBody.innerHTML=`<div class="rules"><h2>Pests in the Pantry — Quick Rules</h2>
   <p><strong>Goal:</strong> clear your Pantry and empty your hand. After five rounds, the lowest total score wins.</p>
-  <h3>Play</h3><p>You must play a numbered Pest if you can. Play a higher number, or the same number in a stronger color. Rat/0 may be played on any card of the same or a weaker color: Gold on anything, Silver on Silver or Bronze, and Bronze only on Bronze. If you cannot play, draw 1 and end your turn. The drawn card cannot be played immediately.</p>
+  <h3>Play</h3><p>You must play a numbered Pest if you can. Play a higher number, or the same number in a stronger color. Rat/0 may be played on any number of the same or a weaker color: Gold on anything, Silver on Silver or Bronze, and Bronze only on Bronze. After playing a 0, play again on that 0. If you cannot play, draw 1 and end your turn. The drawn card cannot be played immediately.</p>
   <h3>Color Hierarchy</h3><div class="color-hierarchy"><span class="hierarchy-color bronze-chip">Bronze</span><b>&lt;</b><span class="hierarchy-color silver-chip">Silver</span><b>&lt;</b><span class="hierarchy-color gold-chip">Gold</span></div><p class="meta">Bronze is weakest and Gold is strongest. When two cards have the same number, only a stronger color can be played on top.</p>
   <p><strong>Duplicates:</strong> play multiple copies of the same number together; Wilds may stand in for extra copies. <strong>Runs:</strong> play 3+ consecutive values of one color. Wilds may fill missing values, including multiple Wilds, as long as at least one real card is included. Choose one <em>real card in the run that would have been playable by itself</em>; that card becomes the top card and its power activates. Wilds never activate a power and can never be played alone.</p>
   <h3>Powers</h3><table>${Object.keys(PESTS).map(k=>`<tr><th>${k} <span style="opacity:.65;font-weight:600">×${PESTS[k].copies}</span></th><td>${PESTS[k].name}</td><td>${PESTS[k].effect}</td></tr>`).join('')}</table>
@@ -3766,7 +3770,7 @@ function showRules(){
   <h3>Pantry</h3><p>If the cards you played emptied your hand and Pantry cards remain, take one Pantry Pest <em>before</em> resolving the power. A matching card you just took can be trashed by Raccoon. You may choose a face-up Pantry Pest or take any face-down Pantry Pest blindly.</p>
   <h3>Winning & Scoring</h3><p>The round ends immediately when a player has no Pantry Pests and no cards in hand. A winning final card's power does not activate. Each round winner scores 0 points. Every other player scores 1 point plus 1 point for each Pantry Pest still in front of them; hand cards do not add points. If Fly makes multiple players finish together, they all score 0. After five rounds, the lowest total score wins.</p>
   <h3>Attacks</h3><p>5 adds +2 and 6 adds +1. Legal 5/6 responses stack the attack. Beetle/7 blocks the entire attack and may always be played while under attack. Runs may also defend when their chosen real top card is a playable 5 or 6, or a 7 that blocks.</p>
-  <h3>Trash / Reset</h3><p>After every other player passes on a successful play, the pile goes to Trash and the last player to play gets an open restart. If all four players pass on the original starting card, everyone has drawn once; that starting card goes to Trash and a new starting card is dealt for the same starting player. Moth/3 lets its player play again, but the pile stays in place and the next play must be made on that 3. When the draw deck empties, Trash cards are shuffled into a new draw deck.</p>
+  <h3>Trash / Reset</h3><p>After every other player passes on a successful play, the pile goes to Trash and the last player to play gets an open restart. If all four players pass on the original starting card, everyone has drawn once; that starting card goes to Trash and a new starting card is dealt for the same starting player. Rat/0 and Moth/3 let their player play again, but the pile stays in place and the next play must be made on that 0 or 3. This bonus play can continue through a Pantry draw. When the draw deck empties, Trash cards are shuffled into a new draw deck.</p>
   </div>`;
   modalResolver=()=>{};
   showGameModal({dismissible:true});
