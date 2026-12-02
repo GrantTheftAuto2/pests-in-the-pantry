@@ -1,4 +1,4 @@
-// Pests in the Pantry v30.8 — Rats match color exactly
+// Pests in the Pantry v31.0 — matching Rat may carry duplicate 0s
 'use strict';
 
 const COLORS=['bronze','silver','gold'];
@@ -796,6 +796,13 @@ function legalCard(c,top){
  return c.n>top.n || (c.n===top.n && c.c>top.c);
 }
 
+function duplicateCanEnter(realCards,top){
+ if(!realCards.length)return false;
+ if(realCards[0].n===0)return realCards.some(card=>legalCard(card,top));
+ const strongest=realCards.reduce((a,b)=>a.c>b.c?a:b);
+ return legalCard(strongest,top);
+}
+
 function makePlayer(name,strategy,human=false){
   const baseStrategy=strategy;
   let activeStrategy=strategy;
@@ -1432,7 +1439,10 @@ function validateSelection(pi,indices,attackMode=false){
 
   if(nums.size===1&&!useRunFirst){
     const strongest=real.reduce((a,b)=>a.c>b.c?a:b);
-    if(!legalCard(strongest,G.top))return{ok:false,msg:`Those are valid duplicates, but their strongest card still cannot enter the pile. ${explainCardNotLegal(strongest)}`};
+    if(!duplicateCanEnter(real,G.top)){
+      if(strongest.n===0&&G.top)return{ok:false,msg:`Those are valid duplicate 0s, but none of the real 0s matches the top card's ${COLOR_NAMES[G.top.c]} color.`};
+      return{ok:false,msg:`Those are valid duplicates, but their strongest card still cannot enter the pile. ${explainCardNotLegal(strongest)}`};
+    }
     return{ok:true,type:'duplicates',cards,n:strongest.n,top:strongest};
   }
 
@@ -2691,7 +2701,8 @@ function baseBotChoosePlay(pi,attackMode=false){
       if(p.strategy==='Goofball'&&allSame.length>1&&Math.random()<.82)use=[strongest];
     }
 
-    const play={type:use.length>1?'duplicates':'single',cards:use,n,top:strongest,effect:n};
+    const playTop=use.filter(isNumbered).reduce((a,b)=>a.c>b.c?a:b);
+    const play={type:use.length>1?'duplicates':'single',cards:use,n,top:playTop,effect:n};
     choices.push({score:botNormalScore(pi,play.top,use.length),play});
   }
 
@@ -2815,8 +2826,8 @@ function botThreatCandidates(pi,attackMode){
   const plays=options.map(c=>({type:'single',cards:[c],n:c.n,top:c,effect:c.n}));
   const wilds=hand.filter(isWild);
   for(const n of new Set(options.map(c=>c.n))){
-    const top=options.filter(c=>c.n===n).reduce((a,b)=>a.c>b.c?a:b);
     const cards=[...hand.filter(c=>c.n===n),...wilds];
+    const top=cards.filter(isNumbered).reduce((a,b)=>a.c>b.c?a:b);
     if(cards.length>1)plays.push({type:'duplicates',cards,n,top,effect:n});
   }
   for(const run of attackMode?allAttackRuns(pi):allRuns(pi)){
@@ -3761,7 +3772,7 @@ function showRules(){
   resetModalPresentation();
   els.modalBody.innerHTML=`<div class="rules"><h2>Pests in the Pantry — Quick Rules</h2>
   <p><strong>Goal:</strong> clear your Pantry and empty your hand. After five rounds, the lowest total score wins.</p>
-  <h3>Play</h3><p>You must play a numbered Pest if you can. Play a higher number, or the same number in a stronger color. Rat/0 may be played on any number only when its color exactly matches the top card: Bronze on Bronze, Silver on Silver, and Gold on Gold. After playing a 0, play again on that 0. If you cannot play, draw 1 and end your turn. The drawn card cannot be played immediately.</p>
+  <h3>Play</h3><p>You must play a numbered Pest if you can. Play a higher number, or the same number in a stronger color. A single Rat/0 may be played on any number only when its color exactly matches the top card: Bronze on Bronze, Silver on Silver, and Gold on Gold. When duplicate 0s are played together, the play is legal if at least one real 0 matches the top color; the strongest 0 becomes the new top card. After playing a 0, play again on that 0. If you cannot play, draw 1 and end your turn. The drawn card cannot be played immediately.</p>
   <h3>Color Hierarchy</h3><div class="color-hierarchy"><span class="hierarchy-color bronze-chip">Bronze</span><b>&lt;</b><span class="hierarchy-color silver-chip">Silver</span><b>&lt;</b><span class="hierarchy-color gold-chip">Gold</span></div><p class="meta">Bronze is weakest and Gold is strongest. When two cards have the same number, only a stronger color can be played on top.</p>
   <p><strong>Duplicates:</strong> play multiple copies of the same number together; Wilds may stand in for extra copies. <strong>Runs:</strong> play 3+ consecutive values of one color. Wilds may fill missing values, including multiple Wilds, as long as at least one real card is included. Choose one <em>real card in the run that would have been playable by itself</em>; that card becomes the top card and its power activates. Wilds never activate a power and can never be played alone.</p>
   <h3>Powers</h3><table>${Object.keys(PESTS).map(k=>`<tr><th>${k} <span style="opacity:.65;font-weight:600">×${PESTS[k].copies}</span></th><td>${PESTS[k].name}</td><td>${PESTS[k].effect}</td></tr>`).join('')}</table>
