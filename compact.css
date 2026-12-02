@@ -440,3 +440,54 @@ body:has(#resumeDecisionBtn:not(.hidden)) #yourHand .game-card{cursor:default}
   #modal .results-modal .choice-grid>.primary{width:100%}
   #modal .card-choice-modal .choice-grid{gap:6px!important}
 }
+
+/* v30.9 — Large hands grow the player tray instead of becoming a scroller. */
+body.compact-preview:not(.home-mode){
+  height:auto!important;min-height:100vh!important;overflow-x:hidden!important;overflow-y:auto!important;
+}
+body.compact-preview:not(.home-mode) main{
+  height:auto!important;min-height:calc(100vh - 58px)!important;overflow:visible!important;
+}
+body.compact-preview #gameScreen:not(.hidden){
+  height:auto!important;min-height:calc(100vh - 76px)!important;align-items:start!important;
+}
+body.compact-preview .table-layout{
+  grid-template-rows:230px minmax(260px,auto) auto!important;height:auto!important;overflow:visible!important;
+}
+body.compact-preview .you{
+  grid-template-rows:38px 25px auto!important;height:auto!important;min-height:300px!important;overflow:visible!important;
+}
+body.compact-preview #yourHand{
+  flex-wrap:wrap!important;height:auto!important;min-height:128px!important;
+  overflow-x:visible!important;overflow-y:visible!important;align-content:flex-start!important;
+  scroll-snap-type:none!important;
+}
+body.compact-preview .log-panel{
+  position:sticky!important;top:66px!important;height:calc(100vh - 76px)!important;max-height:calc(100vh - 76px)!important;
+}
+
+/* Keep the board-review return action in the top toolbar, never over the log. */
+.resume-decision-btn{
+  position:static!important;z-index:auto!important;right:auto!important;bottom:auto!important;
+  flex:0 0 auto!important;min-height:40px!important;padding:7px 12px!important;
+  box-shadow:0 3px 10px #0007!important;white-space:nowrap!important;
+}
+
+@media(min-width:821px) and (max-height:760px){
+  body.compact-preview:not(.home-mode) main{min-height:calc(100vh - 50px)!important}
+  body.compact-preview #gameScreen:not(.hidden){min-height:calc(100vh - 64px)!important}
+  body.compact-preview .table-layout{grid-template-rows:176px minmax(210px,auto) auto!important}
+  body.compact-preview .you{grid-template-rows:32px 21px auto!important;min-height:232px!important}
+  body.compact-preview .log-panel{top:56px!important;height:calc(100vh - 64px)!important;max-height:calc(100vh - 64px)!important}
+}
+
+@media(max-width:820px){
+  body.compact-preview #yourHand{
+    flex-wrap:wrap!important;height:auto!important;min-height:128px!important;
+    overflow:visible!important;scroll-snap-type:none!important;
+  }
+  body.compact-preview .log-panel{
+    position:static!important;height:220px!important;min-height:220px!important;max-height:none!important;
+  }
+  .resume-decision-btn{min-height:40px!important;padding:7px 10px!important;font-size:.74rem!important}
+}
