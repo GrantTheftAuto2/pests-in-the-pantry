@@ -1,4 +1,4 @@
-// Pests in the Pantry v31.0 — matching Rat may carry duplicate 0s
+// Pests in the Pantry v31.1 — restore final-match victory screen
 'use strict';
 
 const COLORS=['bronze','silver','gold'];
@@ -1560,9 +1560,13 @@ function setEndGameLock(locked){
   document.body.classList.toggle('game-ended-lock',locked);
 }
 
-function buildVictoryCelebration(){
+function buildVictoryCelebration(title='YOU WIN!'){
   let v=document.getElementById('victoryCelebration');
-  if(v)return v;
+  if(v){
+    const titleEl=v.querySelector('.victory-title');
+    if(titleEl)titleEl.textContent=title;
+    return v;
+  }
   v=document.createElement('div');
   v.id='victoryCelebration';
   v.innerHTML=`
@@ -1641,13 +1645,14 @@ function buildVictoryCelebration(){
     showHomeScreen();
   });
   document.body.appendChild(v);
+  v.querySelector('.victory-title').textContent=title;
   return v;
 }
 
-function showVictoryCelebration(){
+function showVictoryCelebration(title='YOU WIN!'){
   hideCardHoverTip();
   window.PITPAudio?.sfx('win');
-  const v=buildVictoryCelebration();
+  const v=buildVictoryCelebration(title);
   requestAnimationFrame(()=>v.classList.add('show'));
   if(victoryHomeTimer)clearTimeout(victoryHomeTimer);
   victoryHomeTimer=setTimeout(()=>{
@@ -3495,11 +3500,16 @@ function finishRound(winnerPis=[]){
   }
   const best=Math.min(...G.players.map(p=>p.totalScore));
   const winners=G.players.map((p,pi)=>({p,pi})).filter(x=>x.p.totalScore===best);
-  window.PITPAudio?.sfx(winners.some(x=>x.pi===0)?'win':'lose');
+  const humanWon=winners.some(x=>x.pi===0);
+  if(!humanWon)window.PITPAudio?.sfx('lose');
   winners.forEach(x=>reactGameEnd(x.pi));
   const result=winners.length>1?`${winners.map(x=>x.p.name).join(' and ')} tie with ${best} points.`:winners[0].pi===0?`You win with ${best} point${best===1?'':'s'}.`:`${winners[0].p.name} wins with ${best} point${best===1?'':'s'}.`;
   log(result);
   const finalTable=scoreTableHtml(scores,winners.map(x=>x.pi),true);
+  if(humanWon){
+    showVictoryCelebration(winners.length>1?'YOU TIE!':'YOU WIN!');
+    return;
+  }
   setTimeout(()=>modalChoice(result,`${finalTable}<p class="score-note">Lowest total wins. “Round” shows points from the last round.</p>`,[{label:'Return Home',value:'home',primary:true}],false,'results-modal',{kicker:'Match complete'}).then(()=>showHomeScreen()),700);
 }
 
